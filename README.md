@@ -60,7 +60,7 @@ In another PowerShell window, list the inventory and reserve A1 and B1.
 ```powershell
 $api = 'http://localhost:8080/api'
 Invoke-RestMethod "$api/shows/1/seats"
-$credentials = '{"email":"demo@example.org","password":"example-demo-only"}'
+$credentials = @{email='demo@example.org'; password=[guid]::NewGuid().ToString()} | ConvertTo-Json
 $auth = Invoke-RestMethod "$api/auth/register" -Method Post -ContentType 'application/json' -Body $credentials
 $headers = @{Authorization="Bearer $($auth.accessToken)"}
 $body = '{"showId":1,"showSeatIds":[1,5]}'
@@ -75,7 +75,7 @@ Invoke-RestMethod "$api/bookings/$($booking.bookingId)" -Method Delete -Headers 
 Invoke-RestMethod "$api/shows/1/seats"
 ```
 
-POST the same credentials to `/api/auth/login` for a new token after 30 minutes. Accounts use BCrypt. The demo generates a signing key on startup. Set `JWT_KEY` to a Base64 encoding of 32 random bytes for MySQL. Keep keys outside Git.
+POST the same credentials to `/api/auth/login` for a new token after 30 minutes. Accounts use BCrypt. The demo generates a signing key on startup. Set `JWT_KEY` to a Base64 encoding of 32 random bytes for MySQL. Keep keys outside Git. Local `.env` and `.env.*` files are ignored. Use `.env.example` only for placeholders.
 
 Use the IDs from the inventory response. Empty, duplicate, missing or mismatched seat selections return 400. Unknown users or shows on creation return 404. Cancellation returns 404 if the booking and user IDs do not match.
 

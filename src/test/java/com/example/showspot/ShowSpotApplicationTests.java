@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("demo")
 class ShowSpotApplicationTests {
+    private final String password = java.util.UUID.randomUUID().toString();
     private String token;
 
     @org.junit.jupiter.api.BeforeEach
@@ -23,8 +24,8 @@ class ShowSpotApplicationTests {
 
     private String authenticate(String action, String email) throws Exception {
         var body = """
-                {"email":"%s","password":"demo-password"}
-                """.formatted(email);
+                {"email":"%s","password":"%s"}
+                """.formatted(email, password);
         var result = client.send(request("auth/" + action).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                 HttpResponse.BodyHandlers.ofString());
         return new tools.jackson.databind.ObjectMapper().readTree(result.body()).get("accessToken").asString();
