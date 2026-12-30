@@ -13,3 +13,12 @@ jobs:
           java-version: '17'
           cache: maven
       - run: bash mvnw -B verify
+      - run: docker compose up -d --build
+      - name: Check inventory and Redis
+        run: |
+          curl --fail --retry 30 --retry-delay 3 --retry-connrefused http://localhost:8080/api/shows/1/seats | grep A1
+          docker compose exec -T redis redis-cli exists showspot:v1:seats:1 | grep -x 1
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

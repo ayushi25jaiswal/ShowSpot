@@ -36,6 +36,10 @@ ShowSpot models a BookMyShow-style cinema booking flow. Cities, theaters, screen
                          Relational Database
 ```
 
+## Run with Docker
+
+Run `docker compose up --build` from the repository root. The Java 17 container runs as an unprivileged user. It serves the demo on http://localhost:8080 with an internal Redis instance. Use the PowerShell requests below, then run `docker compose down`. Demo accounts and bookings reset on restart.
+
 ## Run locally
 
 Use a JDK supporting Java 17 and Maven 3.9. On Windows, run these commands from PowerShell.
