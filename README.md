@@ -2,6 +2,40 @@
 
 A Java 17 and Spring Boot reservation API for a cinema. Try booking the same seat from two terminals. One request should create a reservation and the other should receive HTTP 409.
 
+## Architecture
+
+ShowSpot models a BookMyShow-style cinema booking flow. Cities, theaters, screens, movies and shows form the catalog. The REST API covers user accounts, seat selection, pricing, reservations and optional sandbox payments. Controllers exchange DTOs, services enforce booking rules and Spring Data JPA repositories handle persistence.
+
+```text
+                    Client / Postman / Frontend
+                              |
+                              v
+                    +--------------------+
+                    |   BookingController|
+                    +--------------------+
+                              |
+                              v
+                    +--------------------+
+                    |    BookingService  |
+                    +--------------------+
+                       |             |
+                       v             v
+             +----------------+   +---------------------+
+             | PriceCalculator|   | Domain Models / JPA |
+             |    Service     |   |      Entities       |
+             +----------------+   +---------------------+
+                       |                    |
+                       +---------+----------+
+                                 |
+                                 v
+                    +------------------------+
+                    | Spring Data Repositories|
+                    +------------------------+
+                                 |
+                                 v
+                         Relational Database
+```
+
 ## Run locally
 
 Use a JDK supporting Java 17 and Maven 3.9. On Windows, run these commands from PowerShell.
