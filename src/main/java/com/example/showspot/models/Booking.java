@@ -17,4 +17,10 @@ public class Booking extends BaseModel {
     @Enumerated(EnumType.STRING)
     private BookingStatus bookingStatus;
     private int amount;
+    private java.time.Instant expiresAt;
+    @Column(unique = true)
+    private String orderId;
+    private String checkoutKey;
+    @Column(unique = true)
+    private String paymentId;
 }

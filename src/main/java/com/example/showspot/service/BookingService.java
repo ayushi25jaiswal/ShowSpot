@@ -22,6 +22,7 @@ public class BookingService {
     private final ShowRepository shows;
     private final ShowSeatRepository seats;
     private final PriceCalculatorService pricing;
+    private final java.util.Optional<RazorpayGateway> gateway;
 
     private Show show(Long id) {
         return shows.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Show not found"));
@@ -57,8 +58,14 @@ public class BookingService {
         booking.setAmount(pricing.calculatePrice(selected, show));
         booking.setBookedBy(user);
         booking.setShowSeats(selected);
-        booking.setBookingStatus(BookingStatus.CONFIRMED);
-        selected.forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BOOKED));
+        if (gateway.isPresent()) {
+            booking.setBookingStatus(BookingStatus.PENDING);
+            booking.setExpiresAt(java.time.Instant.now().plusSeconds(600));
+            selected.forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BLOCKED));
+        } else {
+            booking.setBookingStatus(BookingStatus.CONFIRMED);
+            selected.forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BOOKED));
+        }
         return CreateBookingResponseDto.from(bookings.save(booking));
     }
 
@@ -67,7 +74,10 @@ public class BookingService {
         var booking = bookings.findForUpdate(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Booking not found"));
         // A repeated cancellation must never release a subsequent customer's seats.
-        if (booking.getBookingStatus() == BookingStatus.CONFIRMED) {
+        if (booking.getPaymentId() != null) {
+            throw new ResponseStatusException(CONFLICT, "Paid bookings require a refund");
+        }
+        if (booking.getBookingStatus() != BookingStatus.CANCELLED) {
             booking.getShowSeats().forEach(s -> s.setShowSeatStatus(ShowSeatStatus.AVAILABLE));
             booking.setBookingStatus(BookingStatus.CANCELLED);
         }

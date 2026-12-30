@@ -48,8 +48,17 @@ Use the IDs from the inventory response. Empty, duplicate, missing or mismatched
 - Cancellation locks the booking and keeps its seat history. Retrying cancellation after a resale leaves the new reservation intact.
 - HTTP integration tests exercise the running server on a random port with H2. GitHub Actions runs Maven verification on pushes and pull requests.
 
+## Razorpay sandbox
+
+Set `SPRING_PROFILES_ACTIVE=demo,razorpay`, `RAZORPAY_KEY_ID` (must start with `rzp_test_`) and `RAZORPAY_KEY_SECRET` in your environment. Restart the app and use the registration and booking commands above. Keep the secret on the server.
+
+1. A new booking returns PENDING and holds seats for ten minutes. With the same bearer token, POST to `/api/bookings/{id}/payments/order`. The response contains keyId, orderId, currency and amount in paise. Retrying returns the stored order.
+2. Supply these fields as key, order_id, currency and amount to [Razorpay Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/). This repository provides the backend only.
+3. POST `{"paymentId":"pay_...","signature":"..."}` from the Checkout success handler to `/api/bookings/{id}/payments/verify` with the bearer token. Map razorpay_payment_id and razorpay_signature to these fields. Enable auto-capture in the sandbox. The API checks the signature against the stored order and retrieves the payment to validate capture, currency and amount.
+4. Expired holds are released every 30 seconds while this profile runs. Paid reservations reject cancellation. Refunds, late captures and webhook reconciliation are outside this sandbox demo. Keep this profile active while holds exist.
+
 ## MySQL and scope
 
 For a separate local MySQL database, activate the `mysql` Spring profile and supply `DB_URL`, `DB_USER` and `DB_PASSWORD` through the environment. Schema validation is the default. For a **new disposable database only**, set `DDL_MODE=create` for the first launch, then unset it. This recreates tables. MySQL has no demo seed. Existing schemas need migration for generated IDs, relationships and enum storage.
 
-This is a local portfolio demo. Reservations confirm immediately without collecting payment. Before public deployment, add versioned migrations and concurrency tests against the target MySQL version.
+This is a local portfolio demo. Without the razorpay profile, reservations confirm immediately without collecting payment. Before public deployment, add versioned migrations and concurrency tests against the target MySQL version.
