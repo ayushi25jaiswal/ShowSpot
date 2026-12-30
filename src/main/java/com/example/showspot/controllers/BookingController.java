@@ -21,12 +21,12 @@ public class BookingController {
 
     @PostMapping("/bookings")
     @ResponseStatus(HttpStatus.CREATED)
-    public CreateBookingResponseDto create(@Valid @RequestBody CreateBookingRequestDto request) {
-        return service.create(request);
+    public CreateBookingResponseDto create(java.security.Principal principal, @Valid @RequestBody CreateBookingRequestDto request) {
+        return service.create(Long.valueOf(principal.getName()), request);
     }
 
     @DeleteMapping("/bookings/{id}")
-    public CreateBookingResponseDto cancel(@PathVariable Long id, @RequestParam Long userId) {
-        return service.cancel(id, userId);
+    public CreateBookingResponseDto cancel(@PathVariable Long id, java.security.Principal principal) {
+        return service.cancel(id, Long.valueOf(principal.getName()));
     }
 }

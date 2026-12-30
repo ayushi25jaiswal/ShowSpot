@@ -38,12 +38,12 @@ public class BookingService {
     }
 
     @Transactional
-    public CreateBookingResponseDto create(CreateBookingRequestDto request) {
+    public CreateBookingResponseDto create(Long userId, CreateBookingRequestDto request) {
         var ids = request.showSeatIds();
         if (new HashSet<>(ids).size() != ids.size()) {
             throw new ResponseStatusException(BAD_REQUEST, "Duplicate seat IDs");
         }
-        var user = users.findById(request.userId())
+        var user = users.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
         var show = show(request.showId());
         var selected = seats.lockSeats(show.getId(), ids);

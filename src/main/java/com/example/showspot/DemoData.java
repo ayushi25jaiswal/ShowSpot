@@ -18,9 +18,7 @@ class DemoData implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        var user = new User();
-        user.setName("Demo");
-        db.persist(user);
+
         var movie = new Movie();
         movie.setName("City Lights");
         db.persist(movie);

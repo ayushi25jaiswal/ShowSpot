@@ -14,6 +14,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("demo")
 class ShowSpotApplicationTests {
+    private String token;
+
+    @org.junit.jupiter.api.BeforeEach
+    void register() throws Exception {
+        token = authenticate("register", java.util.UUID.randomUUID() + "@example.org");
+    }
+
+    private String authenticate(String action, String email) throws Exception {
+        var body = """
+                {"email":"%s","password":"demo-password"}
+                """.formatted(email);
+        var result = client.send(request("auth/" + action).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        return new tools.jackson.databind.ObjectMapper().readTree(result.body()).get("accessToken").asString();
+    }
+
+    @Test
+    void loginAndRejectAnonymousBookings() throws Exception {
+        authenticate("register", "login@example.org");
+        assertThat(authenticate("login", "login@example.org")).isNotBlank();
+        var anonymous = request("bookings").POST(HttpRequest.BodyPublishers.noBody()).build();
+        assertThat(client.send(anonymous, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+    }
     @Value("${local.server.port}")
     int port;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -25,9 +48,9 @@ class ShowSpotApplicationTests {
 
     private CompletableFuture<HttpResponse<String>> book(String ids) {
         var json = """
-                {"userId":1,"showId":1,"showSeatIds":[%s]}
+                {"showId":1,"showSeatIds":[%s]}
                 """.formatted(ids);
-        return client.sendAsync(request("bookings").POST(HttpRequest.BodyPublishers.ofString(json)).build(),
+        return client.sendAsync(request("bookings").header("Authorization", "Bearer " + token).POST(HttpRequest.BodyPublishers.ofString(json)).build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
@@ -59,7 +82,10 @@ class ShowSpotApplicationTests {
         var response = book("5").join();
         assertThat(response.statusCode()).isEqualTo(201);
         var id = new tools.jackson.databind.ObjectMapper().readTree(response.body()).get("bookingId").asLong();
-        var cancel = request("bookings/" + id + "?userId=1").DELETE().build();
+        var other = authenticate("register", "other@example.org");
+        var forbidden = request("bookings/" + id).header("Authorization", "Bearer " + other).DELETE().build();
+        assertThat(client.send(forbidden, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(404);
+        var cancel = request("bookings/" + id).header("Authorization", "Bearer " + token).DELETE().build();
         assertThat(client.send(cancel, HttpResponse.BodyHandlers.ofString()).body()).contains("CANCELLED");
         assertThat(book("5").join().statusCode()).isEqualTo(201);
         assertThat(client.send(cancel, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
