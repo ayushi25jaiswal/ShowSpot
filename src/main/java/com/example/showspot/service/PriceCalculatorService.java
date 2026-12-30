@@ -1,37 +1,33 @@
 package com.example.showspot.service;
 
-import com.example.showspot.models.Show;
-import com.example.showspot.models.ShowSeat;
-import com.example.showspot.models.ShowSeatType;
+import com.example.showspot.models.*;
 import com.example.showspot.repositories.ShowSeatTypeRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class PriceCalculatorService {
-    private ShowSeatTypeRepository showSeatTypeRepository;
+    private final ShowSeatTypeRepository rates;
 
-    public PriceCalculatorService(ShowSeatTypeRepository showSeatTypeRepository){
-        this.showSeatTypeRepository = showSeatTypeRepository;
+    public Map<Long, Integer> prices(Show show) {
+        return rates.findAllByShow(show).stream().collect(Collectors.toMap(
+                rate -> rate.getSeatType().getId(), ShowSeatType::getPrice));
     }
 
-
-
-    public int calculatePrice(List<ShowSeat>showSeats, Show show){
-        List<ShowSeatType>showSeatTypes = showSeatTypeRepository.findAllByShow(show);
-
-        int amount = 0;
-
-        for(ShowSeat showSeat: showSeats){
-            for(ShowSeatType showSeatType: showSeatTypes){
-                if(showSeat.getSeat().getSeatType().equals(showSeatType.getSeatType())){
-                    amount += showSeatType.getPrice();
-                    break;
-                }
+    public int calculatePrice(List<ShowSeat> seats, Show show) {
+        var prices = prices(show);
+        int total = 0;
+        for (var seat : seats) {
+            Integer price = prices.get(seat.getSeat().getSeatType().getId());
+            if (price == null || price < 0) {
+                throw new IllegalStateException("Invalid pricing for show " + show.getId());
             }
+            total = Math.addExact(total, price);
         }
-        return amount;
+        return total;
     }
-
 }

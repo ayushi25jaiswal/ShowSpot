@@ -1,32 +1,32 @@
 package com.example.showspot.controllers;
 
-import com.example.showspot.dtos.CreateBookingRequestDto;
-import com.example.showspot.dtos.CreateBookingResponseDto;
-import com.example.showspot.dtos.ResponseStatus;
-import com.example.showspot.exceptions.InvalidShowException;
-import com.example.showspot.exceptions.UserNotFoundException;
-import com.example.showspot.models.Booking;
+import com.example.showspot.dtos.*;
 import com.example.showspot.service.BookingService;
-import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Controller;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
-@Controller
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
 public class BookingController {
-    BookingService bookingService;
-    public BookingController(BookingService bookingService){
-        this.bookingService = bookingService;
+    private final BookingService service;
+
+    @GetMapping("/shows/{showId}/seats")
+    public List<BookingService.SeatView> inventory(@PathVariable Long showId) {
+        return service.inventory(showId);
     }
-    public CreateBookingResponseDto createBooking(CreateBookingRequestDto requestDto) throws UserNotFoundException, InvalidShowException {
-        CreateBookingResponseDto responseDto = new CreateBookingResponseDto();
 
-        try{
-            Booking booking = bookingService.createBooking(requestDto.getUserId(), requestDto.getShowId(), requestDto.getShowSeatIds());
-            responseDto.setBooking(booking);
-            responseDto.setResponseStatus(ResponseStatus.SUCCESS);
-        }catch (Exception e){
-            responseDto.setResponseStatus(ResponseStatus.FAILURE);
-        }
+    @PostMapping("/bookings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CreateBookingResponseDto create(@Valid @RequestBody CreateBookingRequestDto request) {
+        return service.create(request);
+    }
 
-        return responseDto;
+    @DeleteMapping("/bookings/{id}")
+    public CreateBookingResponseDto cancel(@PathVariable Long id, @RequestParam Long userId) {
+        return service.cancel(id, userId);
     }
 }

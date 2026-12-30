@@ -12,10 +12,10 @@ import lombok.Setter;
 @Entity
 public class Payment extends BaseModel{
     private int amount;
-    @Enumerated
+    @Enumerated(jakarta.persistence.EnumType.STRING)
     private PaymentMode paymentMode;
 
-    @Enumerated
+    @Enumerated(jakarta.persistence.EnumType.STRING)
     private PaymentStatus paymentStatus;
     private String referenceId;
 }

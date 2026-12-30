@@ -1,19 +1,19 @@
 package com.example.showspot.models;
 
-import jakarta.persistence.Id;
-import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.*;
 import lombok.Getter;
-import lombok.Setter;
-
-import java.util.Date;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import java.time.Instant;
 
 @Getter
-@Setter
 @MappedSuperclass
 public abstract class BaseModel {
     @Id
-    private int id;
-    private Date createdAt;
-    private Date lastModifiedAt;
-
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @CreationTimestamp
+    private Instant createdAt;
+    @UpdateTimestamp
+    private Instant lastModifiedAt;
 }

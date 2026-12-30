@@ -13,7 +13,11 @@ import java.util.List;
 @Entity
 public class Movie extends BaseModel{
     private String name;
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
     private List<Features> featuresList;
+    @jakarta.persistence.ElementCollection
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
     private List<Languages> languages;
     private int duration;
     private int rating;

@@ -1,86 +1,76 @@
 package com.example.showspot.service;
 
-import com.example.showspot.exceptions.InvalidShowException;
-import com.example.showspot.exceptions.UserNotFoundException;
-import com.example.showspot.models.Booking;
-import com.example.showspot.models.Show;
-import com.example.showspot.models.ShowSeat;
-import com.example.showspot.models.User;
-import com.example.showspot.models.enums.BookingStatus;
-import com.example.showspot.models.enums.ShowSeatStatus;
+import com.example.showspot.dtos.*;
+import com.example.showspot.models.*;
+import com.example.showspot.models.enums.*;
 import com.example.showspot.repositories.*;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.awt.print.Book;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
+
+import static org.springframework.http.HttpStatus.*;
 
 @Service
-public class BookingService  {
-    private UserRepository userRepository;
-    private BookingRepository bookingRepository;
-    private ShowRepository showRepository;
-    private ShowSeatRepository showSeatRepository;
-    private PriceCalculatorService priceCalculatorService;
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BookingService {
+    private final UserRepository users;
+    private final BookingRepository bookings;
+    private final ShowRepository shows;
+    private final ShowSeatRepository seats;
+    private final PriceCalculatorService pricing;
 
-    public BookingService(UserRepository userRepository, BookingRepository bookingRepository,
-                          ShowRepository showRepository,
-                           ShowSeatRepository showSeatRepository,PriceCalculatorService priceCalculatorService){
-
-        this.bookingRepository = bookingRepository;
-        this.userRepository = userRepository;
-        this.showRepository = showRepository;
-        this.showSeatRepository = showSeatRepository;
-        this.priceCalculatorService = priceCalculatorService;
+    private Show show(Long id) {
+        return shows.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Show not found"));
     }
 
-    @Transactional(isolation = Isolation.SERIALIZABLE)
-    public Booking createBooking(Long userId, Long showId, List<Long> showSeatIds) throws UserNotFoundException, InvalidShowException {
+    public record SeatView(Long id, String name, ShowSeatStatus status, Integer price) {}
 
-        Optional<User> optionalUser = userRepository.findById(userId);
+    public List<SeatView> inventory(Long showId) {
+        var prices = pricing.prices(show(showId));
+        return seats.findByShowIdOrderById(showId).stream()
+                .map(s -> new SeatView(s.getId(), s.getSeat().getName(), s.getShowSeatStatus(),
+                        prices.get(s.getSeat().getSeatType().getId())))
+                .toList();
+    }
 
-        if(optionalUser.isEmpty()){
-            throw new UserNotFoundException("User "+userId+" does not exist");
+    @Transactional
+    public CreateBookingResponseDto create(CreateBookingRequestDto request) {
+        var ids = request.showSeatIds();
+        if (new HashSet<>(ids).size() != ids.size()) {
+            throw new ResponseStatusException(BAD_REQUEST, "Duplicate seat IDs");
         }
-
-        User user = optionalUser.get();
-
-        Optional<Show> optionalShow = showRepository.findById(showId);
-
-        if(optionalShow.isEmpty()){
-            throw new InvalidShowException("Invalid Show "+ showId);
+        var user = users.findById(request.userId())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "User not found"));
+        var show = show(request.showId());
+        var selected = seats.lockSeats(show.getId(), ids);
+        if (selected.size() != ids.size()) {
+            throw new ResponseStatusException(BAD_REQUEST, "Each seat must belong to this show");
         }
-
-        Show show = optionalShow.get();
-
-        List<ShowSeat> showSeats = showSeatRepository.findAllById(showSeatIds);
-
-        for(ShowSeat showSeat : showSeats){
-            if(!showSeat.getShowSeatStatus().equals(ShowSeatStatus.AVAILABLE)){
-                throw new InvalidShowException("Show seat not available :"+ showSeat.getId());
-            }
+        if (selected.stream().anyMatch(s -> s.getShowSeatStatus() != ShowSeatStatus.AVAILABLE)) {
+            throw new ResponseStatusException(CONFLICT, "One or more seats are unavailable");
         }
-
-        for(ShowSeat showSeat: showSeats){
-            showSeat.setShowSeatStatus(ShowSeatStatus.BLOCKED);
-            showSeatRepository.save(showSeat);
-        }
-
-        Booking booking = new Booking();
-        booking.setShowSeats(showSeats);
+        var booking = new Booking();
+        booking.setAmount(pricing.calculatePrice(selected, show));
         booking.setBookedBy(user);
-        booking.setBookingStatus(BookingStatus.PENDING);
-        booking.setAmount(priceCalculatorService.calculatePrice(showSeats, show));
-
-        //Call the payment Service for the payment.
-        // Based on the payment status, we will update the booking status.
-
-        booking = bookingRepository.save(booking);
-        return booking;
-
+        booking.setShowSeats(selected);
+        booking.setBookingStatus(BookingStatus.CONFIRMED);
+        selected.forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BOOKED));
+        return CreateBookingResponseDto.from(bookings.save(booking));
     }
 
+    @Transactional
+    public CreateBookingResponseDto cancel(Long id, Long userId) {
+        var booking = bookings.findForUpdate(id, userId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Booking not found"));
+        // A repeated cancellation must never release a subsequent customer's seats.
+        if (booking.getBookingStatus() == BookingStatus.CONFIRMED) {
+            booking.getShowSeats().forEach(s -> s.setShowSeatStatus(ShowSeatStatus.AVAILABLE));
+            booking.setBookingStatus(BookingStatus.CANCELLED);
+        }
+        return CreateBookingResponseDto.from(booking);
+    }
 }

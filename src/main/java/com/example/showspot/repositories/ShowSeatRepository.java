@@ -1,9 +1,14 @@
 package com.example.showspot.repositories;
 
 import com.example.showspot.models.ShowSeat;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.*;
+import java.util.List;
 
-@Repository
 public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from ShowSeat s where s.show.id = :showId and s.id in :ids order by s.id")
+    List<ShowSeat> lockSeats(Long showId, List<Long> ids);
+
+    List<ShowSeat> findByShowIdOrderById(Long showId);
 }

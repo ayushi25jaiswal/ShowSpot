@@ -8,6 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
+@jakarta.persistence.Table(uniqueConstraints = @jakarta.persistence.UniqueConstraint(columnNames = {"show_id", "seat_type_id"}))
 public class ShowSeatType extends BaseModel{
     @ManyToOne
     private Show show;
