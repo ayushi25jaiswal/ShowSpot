@@ -18,6 +18,8 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class BookingService {
     private final UserRepository users;
+    private final java.util.Optional<InventoryCache> cache;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final BookingRepository bookings;
     private final ShowRepository shows;
     private final ShowSeatRepository seats;
@@ -31,6 +33,10 @@ public class BookingService {
     public record SeatView(Long id, String name, ShowSeatStatus status, Integer price) {}
 
     public List<SeatView> inventory(Long showId) {
+        return cache.map(c -> c.read(showId, () -> loadInventory(showId))).orElseGet(() -> loadInventory(showId));
+    }
+
+    private List<SeatView> loadInventory(Long showId) {
         var prices = pricing.prices(show(showId));
         return seats.findByShowIdOrderById(showId).stream()
                 .map(s -> new SeatView(s.getId(), s.getSeat().getName(), s.getShowSeatStatus(),
@@ -66,6 +72,7 @@ public class BookingService {
             booking.setBookingStatus(BookingStatus.CONFIRMED);
             selected.forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BOOKED));
         }
+        events.publishEvent(new InventoryCache.Changed(show.getId()));
         return CreateBookingResponseDto.from(bookings.save(booking));
     }
 
@@ -80,6 +87,7 @@ public class BookingService {
         if (booking.getBookingStatus() != BookingStatus.CANCELLED) {
             booking.getShowSeats().forEach(s -> s.setShowSeatStatus(ShowSeatStatus.AVAILABLE));
             booking.setBookingStatus(BookingStatus.CANCELLED);
+            events.publishEvent(new InventoryCache.Changed(booking.getShowSeats().get(0).getShow().getId()));
         }
         return CreateBookingResponseDto.from(booking);
     }

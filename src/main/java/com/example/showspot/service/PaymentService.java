@@ -21,6 +21,7 @@ import static org.springframework.http.HttpStatus.*;
 public class PaymentService {
     private final BookingRepository bookings;
     private final RazorpayGateway gateway;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     private Booking owned(Long id, Long userId) {
         return bookings.findForUpdate(id, userId)
@@ -58,6 +59,7 @@ public class PaymentService {
         requireHold(booking);
         booking.setPaymentId(paymentId);
         booking.setBookingStatus(BookingStatus.CONFIRMED);
+        events.publishEvent(new InventoryCache.Changed(booking.getShowSeats().get(0).getShow().getId()));
         booking.getShowSeats().forEach(s -> s.setShowSeatStatus(ShowSeatStatus.BOOKED));
         return CreateBookingResponseDto.from(booking);
     }
@@ -68,6 +70,7 @@ public class PaymentService {
                 BookingStatus.PENDING, Instant.now())) {
             booking.getShowSeats().forEach(s -> s.setShowSeatStatus(ShowSeatStatus.AVAILABLE));
             booking.setBookingStatus(BookingStatus.CANCELLED);
+            events.publishEvent(new InventoryCache.Changed(booking.getShowSeats().get(0).getShow().getId()));
         }
     }
 }

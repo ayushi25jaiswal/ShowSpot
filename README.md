@@ -57,6 +57,10 @@ Set `SPRING_PROFILES_ACTIVE=demo,razorpay`, `RAZORPAY_KEY_ID` (must start with `
 3. POST `{"paymentId":"pay_...","signature":"..."}` from the Checkout success handler to `/api/bookings/{id}/payments/verify` with the bearer token. Map razorpay_payment_id and razorpay_signature to these fields. Enable auto-capture in the sandbox. The API checks the signature against the stored order and retrieves the payment to validate capture, currency and amount.
 4. Expired holds are released every 30 seconds while this profile runs. Paid reservations reject cancellation. Refunds, late captures and webhook reconciliation are outside this sandbox demo. Keep this profile active while holds exist.
 
+## Redis inventory cache
+
+Activate `demo,redis` or `mysql,redis` and configure REDIS_HOST and REDIS_PORT (defaults localhost and 6379). Use a dedicated Redis instance per environment. Listings expire after 15 seconds. Booking, cancellation, payment verification and expiration evict the affected show after commit. A concurrent read or failed eviction may leave stale listings until expiry. Booking always checks locked database rows. Redis outages fall back to the database.
+
 ## MySQL and scope
 
 For a separate local MySQL database, activate the `mysql` Spring profile and supply `DB_URL`, `DB_USER` and `DB_PASSWORD` through the environment. Schema validation is the default. For a **new disposable database only**, set `DDL_MODE=create` for the first launch, then unset it. This recreates tables. MySQL has no demo seed. Existing schemas need migration for generated IDs, relationships and enum storage.
