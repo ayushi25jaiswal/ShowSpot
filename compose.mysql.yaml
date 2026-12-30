@@ -1,0 +1,27 @@
+services:
+  app:
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql,redis
+      JWT_KEY: ${JWT_KEY:?Set a Base64 signing key}
+      DB_URL: jdbc:mysql://mysql:3306/showspot?allowPublicKeyRetrieval=true&sslMode=DISABLED
+      DB_USER: showspot
+      DB_PASSWORD: ${DB_PASSWORD:?Set a local database password}
+    depends_on:
+      mysql:
+        condition: service_healthy
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: showspot
+      MYSQL_USER: showspot
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set a local database password}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - showspot-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+volumes:
+  showspot-data:

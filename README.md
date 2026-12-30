@@ -99,8 +99,26 @@ Set `SPRING_PROFILES_ACTIVE=demo,razorpay`, `RAZORPAY_KEY_ID` (must start with `
 
 Activate `demo,redis` or `mysql,redis` and configure REDIS_HOST and REDIS_PORT (defaults localhost and 6379). Use a dedicated Redis instance per environment. Listings expire after 15 seconds. Booking, cancellation, payment verification and expiration evict the affected show after commit. A concurrent read or failed eviction may leave stale listings until expiry. Booking always checks locked database rows. Redis outages fall back to the database.
 
-## MySQL and scope
+## MySQL and Flyway
 
-For a separate local MySQL database, activate the `mysql` Spring profile and supply `DB_URL`, `DB_USER` and `DB_PASSWORD` through the environment. Schema validation is the default. For a **new disposable database only**, set `DDL_MODE=create` for the first launch, then unset it. This recreates tables. MySQL has no demo seed. Existing schemas need migration for generated IDs, relationships and enum storage.
+The demo and MySQL profiles use the same SQL migrations under `src/main/resources/db/migration`. Flyway creates the schema in V1 and adds an index for pending booking expiry in V2. Hibernate validates the result at startup. Only the demo seeds inventory.
 
-This is a local portfolio demo. Without the razorpay profile, reservations confirm immediately without collecting payment. Before public deployment, add versioned migrations and concurrency tests against the target MySQL version.
+### Start a persistent local database
+
+Stop the demo stack first. Supply a random password and a Base64 JWT signing key in the shell. For example, in PowerShell 7.2 or newer:
+
+```powershell
+$env:DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+$env:JWT_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+docker compose -f compose.yaml -f compose.mysql.yaml up --build
+```
+
+Keep these values in a password manager and reuse them for the same volume. The MySQL override is for local development on a private Docker network with database TLS disabled. Use a separate Compose project name when switching between demo and persistent stacks to isolate Redis. For an existing MySQL server, provide an empty database, set SPRING_PROFILES_ACTIVE=mysql, DB_URL, DB_USER, DB_PASSWORD and JWT_KEY. The database user needs permission to create and alter tables and indexes.
+
+### Change the schema
+
+1. Add the next migration, for example `V3__add_movie_release_date.sql`. Leave applied migrations unchanged so Flyway can verify their checksums.
+2. Run `bash mvnw verify` or `.\mvnw.cmd verify`. Check startup logs and inspect `SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;`.
+3. Back up existing databases and test upgrades on a copy. For an older Hibernate-created schema, compare it with V1 before planning a baseline or importing into a fresh database. Automatic baselining is disabled. If a MySQL migration fails, inspect partial changes before restoring or applying a reviewed fix.
+
+Without the razorpay profile, reservations confirm immediately. This is a portfolio demo intended for local use.

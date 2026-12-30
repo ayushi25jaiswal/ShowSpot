@@ -12,6 +12,7 @@ import lombok.Setter;
 @Entity
 public class Seat extends BaseModel{
     private String name;
+    @jakarta.persistence.Column(name = "seat_row")
     private int rowNumber;
     private int colNumber;
     @ManyToOne
